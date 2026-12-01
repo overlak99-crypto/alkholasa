@@ -16,10 +16,7 @@
 
 <!-- شاشة اللوجو -->
 <div id="splash">
-    <div class="spl-c spl-l"></div><div class="spl-c spl-r"></div>
-    <div class="spl-stage">
-        <div class="spl-halo"></div>
-        <svg class="splash-svg" viewBox="0 0 300 230" fill="none" stroke="url(#sg)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <svg class="splash-svg" viewBox="0 0 300 230" fill="none" stroke="url(#sg)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
         <defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe2a3"/><stop offset=".5" stop-color="#f0bd68"/><stop offset="1" stop-color="#d4903a"/></linearGradient></defs>
         <circle class="sd d1" cx="150" cy="122" r="100"/>
         <path class="sd d2" d="M150 30 L250 68 L150 106 L50 68 Z"/>
@@ -29,11 +26,9 @@
         <path class="sd d4" d="M150 178 V200"/>
         <path class="sd d5" d="M262 158 C272 128 284 112 296 100 C292 132 280 152 258 176 Z"/>
     </svg>
-        <div class="spl-logo-wrap"><img class="splash-logo" src="logo.jpg" alt="الخلاصة Top Notes" onerror="this.style.display='none'; document.getElementById('splash-fb').style.display='block';"></div>
-        <div id="splash-fb" class="splash-fb"><b>الخلاصة</b><span>Top Notes</span></div>
-    </div>
+    <img class="splash-logo" src="logo.jpg" alt="الخلاصة Top Notes" onerror="this.style.display='none'; document.getElementById('splash-fb').style.display='block';">
+    <div id="splash-fb" class="splash-fb"><b>الخلاصة</b><span>Top Notes</span></div>
     <div class="splash-skip">اضغط للتخطي</div>
-    <div class="spl-bar"><i></i></div>
 </div>
 
 <!-- شاشة تعطيل الموقع -->
@@ -137,7 +132,6 @@
                     <div class="stat-label">إجمالي المحاضرات المرفوعة</div>  
                 </div>  
             </div>  
-            <div id="study-progress" class="pg-card" style="display:none"></div>
             <div class="action-buttons-stack">  
                 <button class="btn-track-primary" onclick="showPage('antizam')"><i class="fa-solid fa-graduation-cap"></i> قسم الانتظام</button>  
                 <button class="btn-track-secondary" onclick="showPage('antisab')"><i class="fa-solid fa-user-clock"></i> قسم الانتساب</button>  
@@ -152,6 +146,7 @@
                         <button class="btn-track-secondary" onclick="openReportsAdmin()"><i class="fa-solid fa-flag"></i> بلاغات الأسئلة</button>
                         <button class="btn-track-secondary" onclick="openAdminStats()"><i class="fa-solid fa-chart-column"></i> الإحصائيات</button>
                         <button class="btn-track-secondary" onclick="showPage('summarymaker')"><i class="fa-solid fa-file-pdf"></i> صانع الملخصات</button>
+                        <button class="btn-track-secondary" id="btn-toggle-dl" onclick="toggleDownloads()"><i class="fa-solid fa-lock"></i> التنزيل: مقفول (اضغط للفتح)</button>
                         <button class="btn-track-secondary" onclick="openChangePassword()"><i class="fa-solid fa-key"></i> تغيير كلمة المرور</button>
                         <button class="btn-track-secondary" onclick="downloadBackup()"><i class="fa-solid fa-download"></i> نسخة احتياطية</button>
                     </div>
@@ -356,14 +351,14 @@
             <div class="contact-card">  
                 <div class="contact-icon"><i class="fa-solid fa-code"></i></div>  
                 <h3>تصميم الموقع</h3>  
-                <h2 style="color:var(--primary-gold); margin:0.5rem 0;">زياد</h2>  
-                <p style="color:var(--text-muted); font-size:0.85rem;">تم تصميم وتطوير هذا الموقع بعناية ليكون سهل الاستخدام وأنيق المظهر.</p>  
+                <h2 style="color:var(--primary-gold); margin:0.5rem 0;">زياد نادر جلال</h2>  
+                <p style="color:var(--text-muted); font-size:0.85rem;">تم تصميم وتطوير هذا الموقع بعناية ليكون سهل الاستخدام وأنيق المظهر لطلاب كلية التجارة.</p>  
             </div>  
             <div class="contact-card">  
                 <div class="contact-icon"><i class="fa-solid fa-book-open"></i></div>  
                 <h3>إعداد الملخصات</h3>  
                 <h2 style="color:var(--primary-gold); margin:0.5rem 0;">محمود & إسراء</h2>  
-                <p style="color:var(--text-muted); font-size:0.85rem;">الملخصات والشروحات الموجودة على الموقع من إعداد فريق متخصص لخدمة الطلاب  .</p>  
+                <p style="color:var(--text-muted); font-size:0.85rem;">الملخصات والشروحات الموجودة على الموقع من إعداد فريق متخصص لخدمة طلاب الانتظام والانتساب.</p>  
             </div>  
         </div>  
 
@@ -451,7 +446,7 @@
     <div class="login-card" style="max-width: 700px; width: 95%; padding: 1.5rem;">  
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">  
             <h3 id="media-modal-title" style="color: var(--primary-gold);">عرض المحتوى</h3>  
-            <div class="mz-btns"><button onclick="zoomMedia(-0.25)">A−</button><button onclick="zoomMedia(0.25)">A+</button><button onclick="toggleEye()">👁</button><button onclick="closeModal('media-view-modal')"><i class="fa-solid fa-xmark"></i></button></div>  
+            <div class="mz-btns"><button id="media-dl" onclick="downloadCurrent()" style="display:none">⬇ تنزيل</button><button onclick="zoomMedia(-0.25)">A−</button><button onclick="zoomMedia(0.25)">A+</button><button onclick="toggleEye()">👁</button><button onclick="closeModal('media-view-modal')"><i class="fa-solid fa-xmark"></i></button></div>  
         </div>  
         <div id="media-modal-body" style="text-align: center; max-height: 75vh; overflow-y: auto;"></div>  
     </div>  
