@@ -10,7 +10,7 @@
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#2a1352">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="stylesheet" href="style.css">  
+    <link rel="stylesheet" href="style.css?v=20261204b">  
 </head>  
 <body oncontextmenu="return false;">
 
@@ -114,11 +114,22 @@
                 مرحباً بكم في منصة الخلاصة | Top Notes لكلية التجارة  
             </div>  
             <h1 class="hero-title">طريقك المختصر <br><span class="gold-text">للتفوق والامتياز</span> 🏆</h1>  
-            <p class="hero-desc">موقعك التعليمي الأول لكلية التجارة. جميع ملخصات المواد، شروحات الفيديو المتخصصة، الامتحانات السابقة بالإجابات النموذجية، والأسئلة التفاعلية مجاناً!</p>  
+            <p class="hero-desc">موقعك التعليمي الأول لكلية التجارة. جميع ملخصات المواد، شروحات الفيديو المتخصصة، الامتحانات السابقة بالإجابات النموذجية، والأسئلة التفاعلية مجاناً!</p>
+            <div class="home-circles">
+                <button onclick="showPage('antizam')"><i class="fa-solid fa-graduation-cap"></i><span>الانتظام</span></button>
+                <button onclick="showPage('antisab')"><i class="fa-solid fa-user-clock"></i><span>الانتساب</span></button>
+                <button onclick="showPage('quizzes')"><i class="fa-solid fa-circle-question"></i><span>بنك الأسئلة</span></button>
+                <button onclick="showPage('studyplan')"><i class="fa-solid fa-calendar-days"></i><span>جدول المذاكرة</span></button>
+            </div>  
             <div id="announce-box" class="announce-box" style="display:none;"><i class="fa-solid fa-bullhorn"></i><div id="announce-text"></div></div>
             <div id="streak-chip" class="chip streak" style="display:none;"></div>
             <div id="exam-chips" class="chips"></div>
             <div id="challenge-box" class="challenge-box" style="display:none;"></div>
+            <div id="resume-box" class="resume-box" style="display:none;"></div>
+            <div id="new-box" class="new-box" style="display:none;"></div>
+            <div class="home-quick">
+                <button class="btn-track-secondary" onclick="openContact()"><i class="fa-solid fa-envelope"></i> راسل الإدارة</button>
+            </div>
             <div class="quote-box">" النجاح ليس صدفة، بل هو نتيجة للتخطيط الذكي واختيار المصدر الصحيح للمذاكرة "</div>  
             <div class="stats-container">  
                 <div class="stat-box">  
@@ -146,6 +157,8 @@
                         <button class="btn-track-secondary" onclick="openReportsAdmin()"><i class="fa-solid fa-flag"></i> بلاغات الأسئلة</button>
                         <button class="btn-track-secondary" onclick="openAdminStats()"><i class="fa-solid fa-chart-column"></i> الإحصائيات</button>
                         <button class="btn-track-secondary" onclick="showPage('summarymaker')"><i class="fa-solid fa-file-pdf"></i> صانع الملخصات</button>
+                        <button class="btn-track-secondary" onclick="openMessagesAdmin()"><i class="fa-solid fa-inbox"></i> رسائل الطلاب</button>
+                        <button class="btn-track-secondary" onclick="seedExams()"><i class="fa-solid fa-calendar-check"></i> ضبط مواعيد امتحانات يناير</button>
                         <button class="btn-track-secondary" id="btn-toggle-dl" onclick="toggleDownloads()"><i class="fa-solid fa-lock"></i> التنزيل: مقفول (اضغط للفتح)</button>
                         <button class="btn-track-secondary" onclick="openChangePassword()"><i class="fa-solid fa-key"></i> تغيير كلمة المرور</button>
                         <button class="btn-track-secondary" onclick="downloadBackup()"><i class="fa-solid fa-download"></i> نسخة احتياطية</button>
@@ -322,6 +335,14 @@
     </div>  
 
     <!-- Summary Maker (admin) -->
+    <div id="studyplan" class="page" style="display: none;">
+        <div style="display:flex; align-items:center; gap:1rem; margin-bottom:1rem;">
+            <button class="btn-track-secondary" style="padding:0.4rem 0.9rem; font-size:0.85rem;" onclick="showPage('home')"><i class="fa-solid fa-arrow-right"></i> رجوع</button>
+            <h2 style="margin:0">📅 جدول المذاكرة</h2>
+        </div>
+        <div id="sp-body"></div>
+    </div>
+
     <div id="summarymaker" class="page" style="display: none;">
         <div style="text-align:center; margin-bottom:1.5rem;">
             <h2>📝 صانع الملخصات</h2>
@@ -622,7 +643,15 @@
 
 <div id="stories-app" style="display:none;"><div id="stories-body"></div></div>
 
-<script type="module" src="script.js"></script>
+<nav id="bottom-nav" aria-label="التنقل">
+    <button data-p="home" onclick="showPage('home')"><i class="fa-solid fa-house"></i><span>الرئيسية</span></button>
+    <button data-p="antizam" onclick="showPage('antizam')"><i class="fa-solid fa-graduation-cap"></i><span>الانتظام</span></button>
+    <button data-p="antisab" onclick="showPage('antisab')"><i class="fa-solid fa-user-clock"></i><span>الانتساب</span></button>
+    <button data-p="quizzes" onclick="showPage('quizzes')"><i class="fa-solid fa-circle-question"></i><span>الأسئلة</span></button>
+    <button data-p="studyplan" onclick="showPage('studyplan')"><i class="fa-solid fa-calendar-days"></i><span>الجدول</span></button>
+</nav>
+
+<script type="module" src="script.js?v=20261204b"></script>
 
 </body>  
 </html>

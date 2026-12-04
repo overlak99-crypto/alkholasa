@@ -1558,3 +1558,88 @@ body.eye::after { content: ""; position: fixed; inset: 0; background: rgba(255, 
 #quran-player #quran-name{color:#f0bd68;font-weight:700;font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #quran-player select{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:.15rem;font-family:inherit;font-size:.8rem;width:100%}
 #quran-player select option{color:#000}
+
+/* ====== التحديث 3: الجديد + كمّل + جدول المذاكرة ====== */
+.home-quick { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; margin: 0.8rem 0; }
+.home-quick .btn-track-secondary { width: auto; flex: 1 1 140px; max-width: 220px; }
+.resume-box { align-items: center; justify-content: space-between; gap: 0.8rem; background: var(--card-bg); border: 1px solid var(--primary-gold); border-radius: 16px; padding: 0.8rem 1rem; margin: 0.8rem 0; text-align: right; }
+.resume-box .rs-txt { display: flex; flex-direction: column; min-width: 0; }
+.resume-box small { color: var(--text-muted); font-size: 0.75rem; }
+.resume-box b { color: var(--primary-gold); font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resume-box span { color: var(--text-muted); font-size: 0.8rem; }
+.resume-box .rs-btn { width: auto; flex-shrink: 0; padding: 0.5rem 1.1rem; margin: 0; }
+.new-box { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 16px; padding: 0.9rem 1rem; margin: 0.8rem 0; text-align: right; }
+.nb-title { color: var(--primary-gold); font-weight: 900; margin-bottom: 0.6rem; }
+.nb-row { margin-bottom: 0.6rem; }
+.nb-head { font-size: 0.9rem; line-height: 1.7; }
+.nb-main { background: none; border: none; color: var(--text-main, inherit); font: inherit; text-align: right; cursor: pointer; padding: 0; line-height: 1.7; }
+.nb-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.3rem; }
+.nb-chip { background: rgba(61, 220, 151, 0.14); color: #3ddc97; border: 1px solid rgba(61, 220, 151, 0.4); border-radius: 999px; padding: 0.25rem 0.75rem; font: inherit; font-size: 0.8rem; font-weight: bold; cursor: pointer; }
+.nb-ok { background: none; border: 1px dashed var(--card-border); color: var(--text-muted); border-radius: 10px; padding: 0.4rem 0.9rem; font: inherit; font-size: 0.8rem; cursor: pointer; margin-top: 0.3rem; }
+.sp-top { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.8rem; }
+.sp-top select, .sp-map select { background: var(--input-bg); color: var(--text-main, inherit); border: 1px solid var(--card-border); border-radius: 10px; padding: 0.4rem 0.6rem; font: inherit; }
+.sp-sum { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 14px; padding: 0.8rem 1rem; line-height: 1.8; margin-bottom: 0.8rem; }
+.sp-prog { margin: 0.6rem 0 1rem; font-weight: bold; }
+.sp-map { margin-bottom: 1rem; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 0.6rem 0.9rem; }
+.sp-map summary { cursor: pointer; color: var(--primary-gold); font-weight: bold; }
+.sp-map-row { display: flex; flex-direction: column; gap: 0.3rem; margin-top: 0.6rem; font-size: 0.88rem; }
+.sp-day { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 14px; padding: 0.8rem 1rem; margin-bottom: 0.8rem; }
+.sp-day.today { border-color: var(--primary-gold); }
+.sp-day.late { border-color: var(--danger, #ff5a6e); }
+.sp-dh { font-weight: 900; color: var(--primary-gold); margin-bottom: 0.4rem; }
+.sp-dh small { color: var(--text-muted); font-weight: normal; }
+.sp-sub { margin: 0.5rem 0 0.2rem; font-size: 0.85rem; color: var(--text-muted); font-weight: bold; }
+.sp-it { display: flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0; }
+.sp-it.on .sp-t { text-decoration: line-through; opacity: 0.6; }
+.sp-ck { background: none; border: none; font-size: 1.2rem; cursor: pointer; padding: 0.2rem; flex-shrink: 0; }
+.sp-t { background: none; border: none; color: var(--text-main, inherit); font: inherit; text-align: right; cursor: pointer; padding: 0; line-height: 1.6; }
+.sp-ex-h { color: var(--primary-gold); margin: 1.2rem 0 0.5rem; }
+.sp-exams { display: grid; gap: 0.4rem; }
+.sp-exams > div { display: flex; justify-content: space-between; gap: 0.6rem; font-size: 0.88rem; border-bottom: 1px dashed var(--card-border); padding-bottom: 0.3rem; }
+
+/* ====== التصميم الدائري (دواير وحواف مستديرة وأزرار بيضاوية) ====== */
+.hero-card { border-radius: 32px; }
+.btn-track-primary, .btn-track-secondary, .btn-submit, .btn-add-subject, .btn-auth-action { border-radius: 999px; }
+.stat-box { border-radius: 24px; }
+.quote-box, .announce-box, .challenge-box, .new-box, .resume-box, .admin-action-bar { border-radius: 24px; }
+.path-card, .subject-card { border-radius: 28px; }
+.path-icon { display: flex; align-items: center; justify-content: center; width: 62px; height: 62px; border-radius: 50%; margin: 0 auto 0.8rem; font-size: 1.5rem; background: var(--gold-grad); color: var(--on-gold); box-shadow: 0 6px 16px rgba(240, 189, 104, 0.25); }
+.subject-icon-box { width: 64px; height: 64px; border-radius: 50%; font-size: 1.9rem; background: var(--gold-grad); border: none; color: var(--on-gold); box-shadow: 0 6px 16px rgba(240, 189, 104, 0.25); }
+.login-card { border-radius: 32px; }
+.login-card input, .login-card select, .search-box, .form-group input, .form-group select, .sp-top select, .sp-map select { border-radius: 999px; }
+.login-card textarea, .form-group textarea { border-radius: 22px; }
+.chip, .tag-new, .tag-imp, .badge-pill, .lb-tab { border-radius: 999px; }
+.progress-track, .progress-fill { border-radius: 999px; }
+.sp-day, .sp-sum, .sp-map, .rep-item { border-radius: 24px; }
+.nb-chip, .nb-ok { border-radius: 999px; }
+.delete-btn, .card-tool { border-radius: 50%; }
+
+/* دواير الدخول السريع في الرئيسية */
+.home-circles { display: flex; justify-content: space-between; gap: 0.4rem; margin: 1rem 0; }
+.home-circles button { flex: 1; background: none; border: none; color: var(--text-main); font: inherit; font-size: 0.78rem; font-weight: 800; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 0.45rem; padding: 0; }
+.home-circles button i { display: flex; align-items: center; justify-content: center; width: 62px; height: 62px; border-radius: 50%; font-size: 1.5rem; color: var(--primary-gold); background: radial-gradient(circle at 30% 25%, rgba(120, 70, 200, 0.55), var(--input-bg)); border: 2px solid var(--primary-gold); }
+.home-circles button:active i { background: var(--gold-grad); color: var(--on-gold); }
+
+/* شريط التنقل السفلي (موبايل) */
+#bottom-nav { display: none; }
+@media (max-width: 768px) {
+    body.has-bnav .nav-links { display: none !important; }
+    body.has-bnav .container { padding-bottom: 96px !important; }
+    body.has-bnav #bottom-nav { display: flex; position: fixed; left: 12px; right: 12px; bottom: 10px; z-index: 96; justify-content: space-around; align-items: center; background: var(--card-solid, #2a1352); border: 1px solid var(--card-border); border-radius: 999px; padding: 6px 8px; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45); }
+    body.has-bnav[data-page="quiz-solve"] #bottom-nav { display: none; }
+    #bottom-nav button { background: none; border: none; color: var(--text-muted); font: inherit; font-size: 0.62rem; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 58px; height: 52px; border-radius: 50%; cursor: pointer; }
+    #bottom-nav button i { font-size: 1.15rem; color: var(--primary-gold); }
+    #bottom-nav button.on { background: var(--gold-grad); color: var(--on-gold); }
+    #bottom-nav button.on i { color: var(--on-gold); }
+    body.has-bnav #pomo { bottom: 84px; }
+    body.has-bnav #back-to-top { bottom: 84px; }
+    body.has-bnav .pal-fab { bottom: 140px; }
+    body.has-bnav .pal-panel { bottom: 186px; }
+    body.has-bnav #quran-player { bottom: 80px; }
+    .paths-grid, .subjects-grid { grid-template-columns: 1fr 1fr !important; gap: 0.8rem; }
+    .path-card, .subject-card { padding: 1rem 0.6rem; }
+    .path-card h3, .subject-card h3 { font-size: 0.95rem; }
+    .path-card p { font-size: 0.72rem !important; }
+    .stats-container { gap: 0.6rem; }
+    .contact-grid { grid-template-columns: 1fr !important; }
+}

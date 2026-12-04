@@ -258,7 +258,12 @@ function showPage(pageId) {
         if (oc.indexOf("showPage('" + pageId + "')") !== -1) b.classList.add('active');
     });
 
+    document.body.dataset.page = pageId;
+    const bnP = (pageId === 'subject-detail' || pageId === 'lecture-detail') ? (currentTrack === 'انتساب' ? 'antisab' : 'antizam') : pageId;
+    document.querySelectorAll('#bottom-nav button').forEach(function(b) { b.classList.toggle('on', b.dataset.p === bnP); });
     if (pageId === 'summarymaker') smOpen();
+    if (pageId === 'studyplan') spOpen();
+    if (pageId === 'home') refreshHomeExtras();
     if (pageId === 'antizam') {
         renderSubjects('انتظام');
     } else if (pageId === 'antisab') {
@@ -479,6 +484,7 @@ function updateUIForAuth() {
     const adminNoticeControl = document.getElementById('admin-notice-control');
     const palFab = document.getElementById('pal-fab');
     if (palFab) palFab.style.display = currentUser ? 'flex' : 'none';
+    document.body.classList.toggle('has-bnav', !!(currentUser && !currentUser.isStoryEditor));
     applySiteLock();
 
     if (currentUser) {
@@ -757,6 +763,13 @@ async function triggerUpdateProcess() {
 
 const TRACK_IDS = { 'انتظام': ['antizam-grid', 'search-antizam', 'antizam'], 'انتساب': ['antisab-grid', 'search-antisab', 'antisab'], 'امتحانات': ['pastexams-grid', 'search-pastexams', 'pastexams'] };
 
+const SUBJ_ICONS = [['محاسب', '📊'], ['ادار', '🏛️'], ['قانون', '⚖️'], ['رياض', '🧮'], ['احصاء', '📉'], ['سياس', '🌍'], ['انجليز', '💬'], ['لغه', '💬'], ['اقتصاد', '📈'], ['تسويق', '📣'], ['تمويل', '💰'], ['مال', '💰'], ['حاسب', '💻'], ['معلومات', '💻'], ['تجار', '🛒'], ['ادارة', '🏛️']];
+function subjIcon(name) {
+    const n = normAr(name);
+    for (let i = 0; i < SUBJ_ICONS.length; i++) if (n.indexOf(SUBJ_ICONS[i][0]) !== -1) return SUBJ_ICONS[i][1];
+    return '📘';
+}
+
 function renderSubjects(track) {
     currentTrack = track;
     const grid = document.getElementById(TRACK_IDS[track][0]);
@@ -779,8 +792,8 @@ function renderSubjects(track) {
             deleteBtn = '<button class="delete-btn" onclick="deleteSubject(event, \'' + sub.id + '\')"><i class="fa-solid fa-trash"></i></button>';
         }
         card.innerHTML = deleteBtn +
-            '<div class="subject-icon-box"><i class="fa-solid fa-book-bookmark"></i></div>' +
-            '<h3>' + sub.name + '</h3>' +
+            '<div class="subject-icon-box">' + subjIcon(sub.name) + '</div>' +
+            '<h3>' + sub.name + '</h3>' + (isFresh(sub.createdAt || sub.id, 's' + sub.id) ? '<span class="tag-new">🆕 جديد</span>' : '') +
             '<span class="time-ago">تمت الإضافة ' + timeAgo(sub.createdAt || sub.id) + '</span>' +
             '<span style="color:var(--primary-gold); font-size:0.85rem; margin-top:0.4rem; font-weight:bold;">تصفح المحتوى ←</span>';
         card.onclick = function() { openSubjectDetail(sub); };
@@ -955,6 +968,7 @@ async function moveLecture(e, id, dir) {
             await setDoc(doc(db, 'lectures', String(changed[n].id)), { order: changed[n].order }, { merge: true });
         }
         cacheSet('lec_' + currentSubjectId, lectures);
+        rebuildIndexSoon();
     } catch (err) {
         console.error('Move error', err);
         alert('تعذر حفظ الترتيب: ' + err.message);
@@ -1027,6 +1041,7 @@ async function saveLectureData() {
                 links: links
             }, { merge: true });
             cacheClear();
+            rebuildIndexSoon();
             closeModal('lecture-modal');
             editingLectureId = null;
             await loadLecturesOf(currentSubjectId, true);
@@ -1049,6 +1064,7 @@ async function saveLectureData() {
 
         await syncLectureCount(1);
         cacheClear();
+        rebuildIndexSoon();
         closeModal('lecture-modal');
         await loadDataFromCloud();
         await loadLecturesOf(currentSubjectId);
@@ -1126,6 +1142,7 @@ async function deleteLecture(e, id) {
         await deleteDoc(doc(db, "lectures", String(id)));
         await syncLectureCount(-1);
         cacheClear();
+        rebuildIndexSoon();
         await loadDataFromCloud();
         await loadLecturesOf(currentSubjectId);
         renderLectures();
@@ -1137,6 +1154,7 @@ async function deleteLecture(e, id) {
 
 function openLectureDetail(lec) {
     currentLectureId = lec.id;
+    trackLecture(lec);
     document.getElementById('current-lecture-title').innerText = lec.title;
     showPage('lecture-detail');
 
@@ -1489,6 +1507,7 @@ async function saveQuizData() {
         await setDoc(doc(db, "quizzes", quizId), newQuiz);
         editingQuizId = null; editingQuizObj = null;
         cacheClear();
+        rebuildIndexSoon();
         closeModal('quiz-modal');
         await loadQuizzes(true);
         renderQuizzes();
@@ -1505,6 +1524,7 @@ async function deleteQuiz(e, id) {
     try {
         await deleteDoc(doc(db, "quizzes", String(id)));
         cacheClear();
+        rebuildIndexSoon();
         await loadQuizzes(true);
         renderQuizzes();
     } catch (err) {
@@ -1515,6 +1535,7 @@ async function deleteQuiz(e, id) {
 // ---------- بداية الحل ----------
 function openQuizStart(quiz) {
     activeQuiz = quiz;
+    trackQuiz(quiz);
     const total = quiz.questions.length;
     document.getElementById('qs-title').innerText = quiz.title;
     document.getElementById('qs-info').innerText = total + ' سؤال' + (quiz.timeLimit > 0 ? ' • مدة الاختبار ' + quiz.timeLimit + ' دقيقة' : ' • بدون وقت محدد');
@@ -2120,6 +2141,7 @@ function renderHome() {
             sk.innerHTML = '🔥 ' + profile.streak + (profile.streak === 1 ? ' يوم' : ' أيام') + ' متتالية';
         } else sk.style.display = 'none';
     }
+    refreshHomeExtras();
     const dis = $('btn-disable-site');
     if (dis) dis.innerHTML = siteDisabled ? '<i class="fa-solid fa-power-off"></i> إلغاء العطل' : '<i class="fa-solid fa-ban"></i> تعطيل الموقع';
 }
@@ -2592,22 +2614,21 @@ async function rebuildIndex() {
     try {
         const snap = await getDocs(collection(db, 'lectures'));
         const l = [];
-        snap.forEach(function(d) { const x = d.data(); l.push({ i: d.id, s: String(x.subjectId), t: x.title || '' }); });
-        await setDoc(doc(db, 'meta', 'index'), { l: l, at: Date.now() });
+        snap.forEach(function(d) {
+            const x = d.data();
+            const c = Number(x.createdAt) || Number(d.id) || 0;
+            l.push({ i: d.id, s: String(x.subjectId), t: x.title || '', o: typeof x.order === 'number' ? x.order : c, c: c });
+        });
+        const q = [];
+        const qsnap = await getDocs(collection(db, 'quizzes'));
+        qsnap.forEach(function(d) { const x = d.data(); q.push({ i: d.id, t: x.title || '', c: Number(x.createdAt) || Number(d.id) || 0 }); });
+        await setDoc(doc(db, 'meta', 'index'), { l: l, q: q, at: Date.now() });
         cacheSet('index', l);
+        cacheSet('indexq', q);
     } catch (e) { console.error('Index error:', e); }
 }
 
-async function loadIndex() {
-    let c = cacheGet('index');
-    if (c) return c;
-    try {
-        const s = await getDoc(doc(db, 'meta', 'index'));
-        c = s.exists() ? (s.data().l || []) : [];
-        cacheSet('index', c);
-        return c;
-    } catch (e) { return cacheStale('index') || []; }
-}
+async function loadIndex() { return (await loadIndexAll()).l; }
 
 function openSearch() {
     if (!currentUser) { openAuthModal(); return; }
@@ -3798,3 +3819,390 @@ if (mediaModalEl) {
 function renderStudyProgress() {}
 function celebrate() {}
 
+// ==========================================================
+//  التحديث 3: الجديد على الموقع + كمّل من حيث وقفت + جدول المذاكرة + رسائل الأدمن
+// ==========================================================
+function lecWord(n) { return n === 1 ? 'محاضرة' : n === 2 ? 'محاضرتين' : (n >= 3 && n <= 10) ? n + ' محاضرات' : n + ' محاضرة'; }
+function lsPut(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+// ---------- الفهرس الكامل (محاضرات + اختبارات) ----------
+async function loadIndexAll() {
+    let l = cacheGet('index'), q = cacheGet('indexq');
+    if (l && q) return { l: l, q: q };
+    try {
+        const s = await getDoc(doc(db, 'meta', 'index'));
+        const d = s.exists() ? s.data() : {};
+        l = d.l || []; q = d.q || [];
+        cacheSet('index', l); cacheSet('indexq', q);
+        return { l: l, q: q };
+    } catch (e) { return { l: cacheStale('index') || [], q: cacheStale('indexq') || [] }; }
+}
+
+let reindexTimer = null;
+function rebuildIndexSoon() {
+    if (!isAdminNow()) return;
+    clearTimeout(reindexTimer);
+    reindexTimer = setTimeout(function() { rebuildIndex(); }, 2500);
+}
+
+// ---------- الجديد ----------
+const NEW_DAYS = 7;
+function seenState() {
+    let s = lsGet(uk('kh_seen3_'), null);
+    if (!s || !s.base) { s = { base: Date.now(), done: {} }; lsPut(uk('kh_seen3_'), s); }
+    return s;
+}
+function markSeen(key) {
+    if (!currentUser || isAdminNow()) return;
+    const s = seenState();
+    if (!s.done[key]) { s.done[key] = 1; lsPut(uk('kh_seen3_'), s); }
+}
+function isFresh(ts, key) {
+    ts = Number(ts) || 0;
+    if (!ts || !currentUser || isAdminNow()) return false;
+    const s = seenState();
+    return ts > s.base && (Date.now() - ts) < NEW_DAYS * DAY && !s.done[key];
+}
+
+async function renderNewBox() {
+    const box = $('new-box');
+    if (!box) return;
+    if (!currentUser || isAdminNow() || currentUser.isStoryEditor) { box.style.display = 'none'; return; }
+    seenState();
+    const idx = await loadIndexAll();
+    const bySub = {};
+    (idx.l || []).forEach(function(x) {
+        const ts = x.c || Number(x.i) || 0;
+        if (isFresh(ts, 'l' + x.i)) { (bySub[x.s] = bySub[x.s] || []).push(x); }
+    });
+    const subs = subjects.filter(function(s) { return isFresh(s.createdAt || s.id, 's' + s.id); });
+    const qs = (idx.q || []).filter(function(x) { return isFresh(x.c || Number(x.i) || 0, 'q' + x.i); });
+    let h = '', n = 0;
+    subs.forEach(function(s) {
+        n++;
+        h += '<div class="nb-row"><button class="nb-main" data-act="sub" data-s="' + esc(s.id) + '">📚 تمت إضافة مادة جديدة: <b>' + esc(s.name) + '</b> <small>(' + esc(s.track) + ')</small></button></div>';
+    });
+    Object.keys(bySub).forEach(function(sid) {
+        const sub = subjects.find(function(z) { return String(z.id) === String(sid); });
+        if (!sub) return;
+        const items = bySub[sid];
+        n += items.length;
+        h += '<div class="nb-row"><div class="nb-head">📘 ' + (items.length === 1 ? 'تمت إضافة محاضرة جديدة' : items.length === 2 ? 'تمت إضافة محاضرتين جديدتين' : 'تمت إضافة ' + lecWord(items.length) + ' جديدة') + ' في مادة <b>' + esc(sub.name) + '</b></div><div class="nb-chips">' +
+            items.slice(0, 4).map(function(x) { return '<button class="nb-chip" data-act="lec" data-s="' + esc(sid) + '" data-l="' + esc(x.i) + '">' + esc(x.t) + '</button>'; }).join('') +
+            (items.length > 4 ? '<button class="nb-chip" data-act="sub" data-s="' + esc(sid) + '">+' + (items.length - 4) + ' كمان</button>' : '') + '</div></div>';
+    });
+    qs.forEach(function(x) {
+        n++;
+        h += '<div class="nb-row"><button class="nb-main" data-act="quiz" data-q="' + esc(x.i) + '">📝 اختبار جديد: <b>' + esc(x.t) + '</b></button></div>';
+    });
+    if (!n) { box.style.display = 'none'; return; }
+    box.innerHTML = '<div class="nb-title">🆕 جديد على الموقع</div>' + h + '<button class="nb-ok" onclick="dismissNew()">تمام، شفت كل ده ✓</button>';
+    box.style.display = 'block';
+    box.querySelectorAll('[data-act]').forEach(function(b) {
+        b.onclick = async function() {
+            const a = b.dataset.act;
+            if (a === 'lec') { markSeen('l' + b.dataset.l); openLectureById(b.dataset.s, b.dataset.l); }
+            else if (a === 'sub') { markSeen('s' + b.dataset.s); openLectureById(b.dataset.s, null); }
+            else if (a === 'quiz') {
+                markSeen('q' + b.dataset.q);
+                try { await loadQuizzes(); } catch (e) {}
+                const q = quizzes.find(function(z) { return String(z.id) === String(b.dataset.q); });
+                if (q) { showPage('quizzes'); renderQuizzes(); openQuizStart(q); } else alert('الاختبار مش متاح دلوقتي.');
+            }
+            renderNewBox();
+        };
+    });
+}
+
+async function dismissNew() {
+    const s = seenState();
+    const idx = await loadIndexAll();
+    (idx.l || []).forEach(function(x) { s.done['l' + x.i] = 1; });
+    (idx.q || []).forEach(function(x) { s.done['q' + x.i] = 1; });
+    subjects.forEach(function(x) { s.done['s' + x.id] = 1; });
+    lsPut(uk('kh_seen3_'), s);
+    const box = $('new-box'); if (box) box.style.display = 'none';
+}
+
+// ---------- كمّل من حيث وقفت ----------
+function trackLecture(lec) {
+    if (!currentUser || isAdminNow() || !lec) return;
+    markSeen('l' + lec.id);
+    const sub = subjects.find(function(s) { return String(s.id) === String(lec.subjectId); });
+    lsPut(uk('kh_last3_'), { t: 'l', sid: String(lec.subjectId), lid: String(lec.id), title: lec.title || '', sub: sub ? sub.name : '', at: Date.now() });
+}
+function trackQuiz(quiz) {
+    if (!currentUser || isAdminNow() || !quiz) return;
+    lsPut(uk('kh_last3_'), { t: 'q', qid: String(quiz.id), title: quiz.title || '', sub: 'اختبار', at: Date.now() });
+}
+function renderResume() {
+    const box = $('resume-box');
+    if (!box) return;
+    const last = (currentUser && !isAdminNow() && !currentUser.isStoryEditor) ? lsGet(uk('kh_last3_'), null) : null;
+    if (!last || !last.title) { box.style.display = 'none'; return; }
+    box.style.display = 'flex';
+    box.innerHTML = '<div class="rs-txt"><small>كمّل من حيث وقفت</small><b>' + esc(last.title) + '</b>' + (last.sub ? '<span>' + esc(last.sub) + '</span>' : '') + '</div><button class="btn-submit rs-btn" onclick="resumeLast()">كمّل ▶</button>';
+}
+async function resumeLast() {
+    const last = lsGet(uk('kh_last3_'), null);
+    if (!last) return;
+    if (last.t === 'l') { openLectureById(last.sid, last.lid); return; }
+    try { await loadQuizzes(); } catch (e) {}
+    const q = quizzes.find(function(z) { return String(z.id) === String(last.qid); });
+    if (!q) { alert('الاختبار ده اتحذف.'); return; }
+    showPage('quizzes'); renderQuizzes(); openQuizStart(q);
+}
+
+function refreshHomeExtras() {
+    renderResume();
+    renderNewBox();
+}
+
+// ---------- جدول المذاكرة (الأيام اللي قبل أول امتحان) ----------
+const DEFAULT_EXAMS = [
+    { n: 'أصول محاسبة (1)', d: '2026-12-19' },
+    { n: 'أصول الإدارة', d: '2026-12-22' },
+    { n: 'مبادئ القانون', d: '2026-12-26' },
+    { n: 'رياضيات الأعمال', d: '2026-12-29' },
+    { n: 'مبادئ علم السياسة', d: '2027-01-02' },
+    { n: 'دراسات تجارية بلغة إنجليزية (1)', d: '2027-01-05' },
+    { n: 'أصول الاقتصاد', d: '2027-01-09' }
+];
+const SP_STOP = ['اصول', 'مبادي', 'مبادئ', 'دراسات', 'مقدمه', 'في', 'علي', 'بلغه', 'لغه', 'مادة', 'ماده'];
+
+function spToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+function spParse(s) { const a = String(s).split('-'); return new Date(+a[0], +a[1] - 1, +a[2]); }
+function spIso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function spDiff(a, b) { return Math.round((a.getTime() - b.getTime()) / DAY); }
+function spLabel(d) { try { return d.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { return spIso(d); } }
+function spTokens(t) {
+    return normAr(t).replace(/[()\d.\-_/،,]/g, ' ').split(/\s+/).filter(function(w) { return w.length >= 3 && SP_STOP.indexOf(w) === -1; });
+}
+function spMatch(examName, list) {
+    const en = normAr(examName).replace(/\(\s*\d+\s*\)/g, '').trim();
+    let best = null, bs = 0;
+    const et = spTokens(examName);
+    list.forEach(function(s) {
+        const sn = normAr(s.name).replace(/\(\s*\d+\s*\)/g, '').trim();
+        let sc = 0;
+        if (sn === en) sc = 100;
+        else if (sn.indexOf(en) !== -1 || en.indexOf(sn) !== -1) sc = 50;
+        else {
+            const st = spTokens(s.name);
+            et.forEach(function(w) { if (st.some(function(x) { return x === w || x.indexOf(w) !== -1 || w.indexOf(x) !== -1; })) sc += w.length; });
+        }
+        if (sc > bs) { bs = sc; best = s; }
+    });
+    return bs > 0 ? best : null;
+}
+
+let spIdx = null;
+async function spOpen() {
+    const el = $('sp-body');
+    if (!el) return;
+    el.innerHTML = '<p class="gen-note">جاري تجهيز الجدول...</p>';
+    try { await loadHome(); } catch (e) {}
+    spIdx = (await loadIndexAll()).l || [];
+    spRender();
+}
+
+function spExams() {
+    const today = spToday();
+    let ex = (homeData.exams || []).map(function(x) { return { n: x.n, d: x.d, dt: spParse(x.d) }; })
+        .filter(function(x) { return !isNaN(x.dt.getTime()) && spDiff(x.dt, today) >= 0; });
+    let usedDefault = false;
+    if (!ex.length) {
+        ex = DEFAULT_EXAMS.map(function(x) { return { n: x.n, d: x.d, dt: spParse(x.d) }; }).filter(function(x) { return spDiff(x.dt, today) >= 0; });
+        usedDefault = true;
+    }
+    ex.sort(function(a, b) { return a.dt - b.dt; });
+    return { list: ex, usedDefault: usedDefault };
+}
+
+function spRender() {
+    const el = $('sp-body');
+    if (!el) return;
+    const track = lsGet(uk('kh_sp_track_'), currentTrack === 'انتساب' ? 'انتساب' : 'انتظام');
+    const map = lsGet(uk('kh_sp_map_'), {});
+    const today = spToday();
+    const E = spExams();
+    const upcoming = E.list.filter(function(x) { return spDiff(x.dt, today) >= 1; });
+    const trackSubs = subjects.filter(function(s) { return s.track === track; });
+
+    let html = '<div class="sp-top"><label>مسارك:</label><select id="sp-track" onchange="spSetTrack(this.value)"><option value="انتظام"' + (track === 'انتظام' ? ' selected' : '') + '>انتظام</option><option value="انتساب"' + (track === 'انتساب' ? ' selected' : '') + '>انتساب</option></select></div>';
+
+    if (!upcoming.length) {
+        html += '<p class="gen-note">مفيش امتحان قادم بعد النهاردة في المواعيد المسجلة. لما الأدمن يضيف مواعيد جديدة الجدول هيظهر هنا.</p>';
+        el.innerHTML = html;
+        return;
+    }
+
+    const firstEx = upcoming[0];
+    const lastDay = new Date(firstEx.dt.getTime() - DAY);
+    lastDay.setHours(0, 0, 0, 0);
+    const endIso = spIso(lastDay);
+    let st = lsGet(uk('kh_sp_start_'), null);
+    if (!st || st.end !== endIso) { st = { end: endIso, start: spIso(today) }; lsPut(uk('kh_sp_start_'), st); }
+    let start = spParse(st.start);
+    if (spDiff(today, start) < 0) start = today;
+    const nDays = spDiff(lastDay, start) + 1;
+    const todayIdx = spDiff(today, start);
+
+    // ربط الامتحانات بالمواد
+    const rows = upcoming.map(function(x) {
+        let sub = null;
+        if (map[x.n]) sub = trackSubs.find(function(s) { return String(s.id) === String(map[x.n]); }) || null;
+        if (!sub) sub = spMatch(x.n, trackSubs);
+        return { ex: x, sub: sub };
+    });
+
+    html += '<div class="sp-sum">أول امتحان: <b>' + esc(firstEx.n) + '</b> يوم ' + esc(spLabel(firstEx.dt)) + ' (باقي ' + spDiff(firstEx.dt, today) + ' يوم). الخطة بتغطي الأيام من ' + esc(spLabel(start)) + ' لحد ' + esc(spLabel(lastDay)) + '.</div>';
+    if (E.usedDefault) html += '<p class="gen-note">استخدمنا جدول امتحانات يناير 2027. الأدمن يقدر يعدل المواعيد من لوحة الأدمن.</p>';
+
+    // ترتيب المحاضرات حسب موعد امتحان المادة
+    const flat = [];
+    rows.forEach(function(r) {
+        if (!r.sub) return;
+        const ls = (spIdx || []).filter(function(x) { return String(x.s) === String(r.sub.id); })
+            .sort(function(a, b) { return (a.o || Number(a.i) || 0) - (b.o || Number(b.i) || 0); });
+        ls.forEach(function(x) { flat.push({ ex: r.ex, sub: r.sub, lec: x }); });
+    });
+    const total = flat.length;
+    const done = flat.filter(function(f) { return isStudied(f.lec.i); }).length;
+
+    // الربط
+    html += '<details class="sp-map"><summary>ربط المواد بالامتحانات' + (rows.some(function(r) { return !r.sub; }) ? ' ⚠️ فيه مادة مش مربوطة' : '') + '</summary>' +
+        rows.map(function(r, i) {
+            return '<div class="sp-map-row"><span>' + esc(r.ex.n) + '</span><select onchange="spSetMap(' + i + ', this.value)"><option value="">— اختر المادة —</option>' +
+                trackSubs.map(function(s) { return '<option value="' + esc(s.id) + '"' + (r.sub && String(r.sub.id) === String(s.id) ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select></div>';
+        }).join('') + '</details>';
+    spRows = rows;
+
+    if (!total) {
+        html += '<p class="gen-note">مفيش محاضرات للمواد دي لسه (أو الفهرس محتاج تحديث من الأدمن).</p>';
+        el.innerHTML = html;
+        return;
+    }
+
+    if (nDays < 1) {
+        html += '<p class="gen-note">أول امتحان النهاردة أو بكرة، ركّز على المراجعة. ربنا معاك 🤲</p>';
+        el.innerHTML = html;
+        return;
+    }
+
+    const pct = Math.round(done / total * 100);
+    html += '<div class="sp-prog">خلصت ' + done + ' من ' + total + ' محاضرة (' + pct + '%)<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div></div>';
+
+    const review = nDays >= 6;
+    const studyDays = review ? nDays - 1 : nDays;
+    const days = [];
+    for (let d = 0; d < nDays; d++) days.push([]);
+    flat.forEach(function(f, i) { days[Math.min(studyDays - 1, Math.floor(i * studyDays / total))].push(f); });
+
+    const overdue = [];
+    for (let d = 0; d < Math.min(todayIdx, nDays); d++) days[d].forEach(function(f) { if (!isStudied(f.lec.i)) overdue.push(f); });
+
+    function itemsHtml(list) {
+        let out = '', cur = null;
+        list.forEach(function(f) {
+            if (cur !== f.sub.id) { cur = f.sub.id; out += '<div class="sp-sub">' + esc(f.sub.name) + '</div>'; }
+            const on = isStudied(f.lec.i);
+            out += '<div class="sp-it' + (on ? ' on' : '') + '"><button class="sp-ck" onclick="spToggle(\'' + esc(f.lec.i) + '\')">' + (on ? '✅' : '⬜') + '</button><button class="sp-t" onclick="openLectureById(\'' + esc(f.sub.id) + '\',\'' + esc(f.lec.i) + '\')">' + esc(f.lec.t) + '</button></div>';
+        });
+        return out;
+    }
+
+    if (overdue.length) html += '<div class="sp-day late"><div class="sp-dh">⏰ متأخر عليك (' + lecWord(overdue.length) + ')</div>' + itemsHtml(overdue) + '</div>';
+
+    for (let d = Math.max(0, todayIdx); d < nDays; d++) {
+        const dt = new Date(start.getTime() + d * DAY);
+        const isToday = d === todayIdx;
+        if (review && d === nDays - 1) {
+            html += '<div class="sp-day' + (isToday ? ' today' : '') + '"><div class="sp-dh">🔁 يوم المراجعة — ' + esc(spLabel(dt)) + '</div><p class="gen-note">راجع المواد اللي امتحانها أقرب والمحاضرات المهمة والأسئلة اللي غلطت فيها.</p></div>';
+            continue;
+        }
+        const list = days[d];
+        html += '<div class="sp-day' + (isToday ? ' today' : '') + '"><div class="sp-dh">' + (isToday ? '📌 النهاردة — ' : 'اليوم ' + (d + 1) + ' — ') + esc(spLabel(dt)) + ' <small>(' + lecWord(list.length) + ')</small></div>' + (list.length ? itemsHtml(list) : '<p class="gen-note">يوم راحة 😌</p>') + '</div>';
+    }
+    html += '<h4 class="sp-ex-h">مواعيد الامتحانات</h4><div class="sp-exams">' + upcoming.map(function(x) {
+        return '<div><span>' + esc(x.n) + '</span><b>' + esc(spLabel(x.dt)) + '</b></div>';
+    }).join('') + '</div>';
+    el.innerHTML = html;
+}
+
+let spRows = [];
+function spSetTrack(v) { lsPut(uk('kh_sp_track_'), v); spRender(); }
+function spSetMap(i, sid) {
+    const r = spRows[i];
+    if (!r) return;
+    const map = lsGet(uk('kh_sp_map_'), {});
+    if (sid) map[r.ex.n] = sid; else delete map[r.ex.n];
+    lsPut(uk('kh_sp_map_'), map);
+    spRender();
+}
+function spToggle(id) {
+    const y = window.scrollY;
+    toggleStudied(id);
+    spRender();
+    window.scrollTo(0, y);
+}
+
+async function seedExams() {
+    if (!isAdminNow()) return;
+    if (!confirm('تسجيل جدول امتحانات يناير 2027 كمواعيد للموقع؟ (هيستبدل المواعيد الحالية)')) return;
+    if (await patchHome({ exams: DEFAULT_EXAMS.map(function(x) { return { n: x.n, d: x.d }; }) })) toast('تم تسجيل مواعيد الامتحانات ✅');
+}
+
+// ---------- رسائل الطلاب للأدمن ----------
+function openContact() {
+    if (!currentUser) { openAuthModal(); return; }
+    genModal('راسل الإدارة', '<p class="gen-note">اكتب سؤالك أو مشكلتك أو اقتراحك، وهيوصل للأدمن.</p>' +
+        '<textarea id="msg-text" rows="5" maxlength="500" placeholder="اكتب رسالتك هنا..."></textarea>' +
+        '<div class="gen-note" id="msg-cnt">0 / 500</div>' +
+        '<button class="btn-submit" id="msg-send" onclick="sendMessage()">إرسال</button>');
+    const t = $('msg-text');
+    t.addEventListener('input', function() { $('msg-cnt').textContent = t.value.length + ' / 500'; });
+}
+async function sendMessage() {
+    const text = $('msg-text').value.trim();
+    if (text.length < 3) { alert('اكتب رسالة أطول شوية.'); return; }
+    const last = lsGet(uk('kh_msg_at_'), 0);
+    if (Date.now() - last < 30000) { alert('استنى شوية قبل ما تبعت رسالة تانية.'); return; }
+    const btn = $('msg-send'); btn.disabled = true;
+    try {
+        const id = String(Date.now()) + '_' + currentUser.uid.slice(0, 6);
+        await setDoc(doc(db, 'messages', id), { uid: currentUser.uid, name: currentUser.name || '', email: currentUser.email || '', text: text.slice(0, 500), at: Date.now() });
+        lsPut(uk('kh_msg_at_'), Date.now());
+        closeModal('gen-modal');
+        toast('وصلت رسالتك للإدارة ✅');
+    } catch (e) { btn.disabled = false; showErr(e, 'إرسال الرسالة'); }
+}
+async function openMessagesAdmin() {
+    if (!isAdminNow()) return;
+    genModal('رسائل الطلاب', '<p class="gen-note">جاري التحميل...</p>');
+    try {
+        const snap = await getDocs(collection(db, 'messages'));
+        const items = [];
+        snap.forEach(function(d) { items.push(Object.assign({ id: d.id }, d.data())); });
+        items.sort(function(a, b) { return (b.at || 0) - (a.at || 0); });
+        $('gen-body').innerHTML = items.length ? items.map(function(m) {
+            return '<div class="rep-item" style="text-align:right"><b>' + esc(m.name || 'طالب') + '</b> <small dir="ltr">' + esc(m.email || '') + '</small><div class="gen-note">' + esc(timeAgo(m.at)) + '</div><p style="white-space:pre-wrap;margin:.4rem 0">' + esc(m.text) + '</p><button class="btn-track-secondary danger" data-del="' + esc(m.id) + '">مسح</button></div>';
+        }).join('') : '<p class="gen-note">مفيش رسائل.</p>';
+        $('gen-body').querySelectorAll('[data-del]').forEach(function(b) {
+            b.onclick = async function() {
+                try { await deleteDoc(doc(db, 'messages', b.dataset.del)); b.closest('.rep-item').remove(); } catch (e) { showErr(e, 'الحذف'); }
+            };
+        });
+    } catch (e) { $('gen-body').innerHTML = ''; showErr(e, 'تحميل الرسائل'); }
+}
+
+window.dismissNew = dismissNew;
+window.resumeLast = resumeLast;
+window.spSetTrack = spSetTrack;
+window.spSetMap = spSetMap;
+window.spToggle = spToggle;
+window.seedExams = seedExams;
+window.openContact = openContact;
+window.sendMessage = sendMessage;
+window.openMessagesAdmin = openMessagesAdmin;
+window.openLectureById = openLectureById;
