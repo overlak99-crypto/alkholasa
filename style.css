@@ -1643,3 +1643,12 @@ body.eye::after { content: ""; position: fixed; inset: 0; background: rgba(255, 
     .stats-container { gap: 0.6rem; }
     .contact-grid { grid-template-columns: 1fr !important; }
 }
+
+/* إصلاح نافذة عرض الملفات على الشاشات الضيقة (العنوان كان بيتضغط والأزرار بتاخد المكان كله) */
+#media-view-modal .login-card > div:first-child { flex-wrap: wrap; justify-content: center; }
+#media-modal-title { flex: 1 1 100%; width: 100%; min-width: 0; }
+#media-view-modal .mz-btns { flex-wrap: wrap; justify-content: center; width: 100%; gap: 0.5rem; }
+#media-view-modal .mz-btns button { width: 40px; height: 40px; padding: 0; }
+#media-view-modal .mz-btns #media-dl { width: auto !important; height: 40px !important; padding: 0 1rem; }
+#media-modal-body { min-height: 40vh; }
+#media-view-modal .mz-btns #media-dl { background: var(--gold-grad) !important; color: var(--on-gold) !important; border: none !important; font-weight: 900; }
