@@ -1652,3 +1652,35 @@ body.eye::after { content: ""; position: fixed; inset: 0; background: rgba(255, 
 #media-view-modal .mz-btns #media-dl { width: auto !important; height: 40px !important; padding: 0 1rem; }
 #media-modal-body { min-height: 40vh; }
 #media-view-modal .mz-btns #media-dl { background: var(--gold-grad) !important; color: var(--on-gold) !important; border: none !important; font-weight: 900; }
+
+/* ====== المجتمع (الدردشة) وإدارة الطلاب ====== */
+.chat-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.6rem; }
+.chat-state { background: rgba(255, 90, 110, 0.12); border: 1px solid rgba(255, 90, 110, 0.4); color: #ff8a98; border-radius: 16px; padding: 0.6rem 1rem; text-align: center; margin-bottom: 0.6rem; font-weight: bold; }
+.chat-list { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 24px; padding: 0.8rem; height: 56vh; overflow-y: auto; display: flex; flex-direction: column; gap: 0.5rem; }
+.cm { max-width: 82%; border-radius: 20px; padding: 0.45rem 0.8rem; line-height: 1.6; word-break: break-word; }
+.cm.other { align-self: flex-start; background: var(--input-bg); border: 1px solid var(--card-border); border-top-right-radius: 6px; }
+.cm.me { align-self: flex-end; background: var(--gold-grad); color: var(--on-gold); border-top-left-radius: 6px; }
+.cm-name { font-size: 0.72rem; font-weight: 900; color: var(--primary-gold); }
+.cm.me .cm-name { color: var(--on-gold); opacity: 0.75; }
+.cm-text { font-size: 0.92rem; white-space: pre-wrap; }
+.cm-meta { display: flex; justify-content: space-between; gap: 0.6rem; font-size: 0.65rem; opacity: 0.7; margin-top: 0.15rem; }
+.cm-tools button { background: none; border: none; cursor: pointer; font-size: 0.8rem; padding: 0 0.2rem; color: inherit; }
+.chat-input { display: flex; gap: 0.5rem; margin-top: 0.7rem; }
+.chat-input input { flex: 1; border-radius: 999px; padding: 0.7rem 1rem; background: var(--input-bg); border: 1px solid var(--card-border); color: var(--text-main); font: inherit; }
+.chat-input button { width: 48px; height: 48px; border-radius: 50%; border: none; background: var(--gold-grad); color: var(--on-gold); font-size: 1.1rem; cursor: pointer; flex-shrink: 0; }
+.chat-input button:disabled, .chat-input input:disabled { opacity: 0.5; }
+.au-row { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.7rem 0; border-bottom: 1px dashed var(--card-border); text-align: right; }
+.au-n { display: flex; flex-direction: column; gap: 0.15rem; }
+.au-n small { color: var(--text-muted); font-size: 0.72rem; text-align: left; }
+.au-tag { font-size: 0.72rem; color: #ff8a98; font-weight: bold; }
+.au-btns { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.au-b { border-radius: 999px; padding: 0.35rem 0.9rem; border: 1px solid var(--card-border); background: var(--input-bg); color: var(--text-main); font: inherit; font-size: 0.8rem; font-weight: bold; cursor: pointer; }
+.au-b.red { border-color: rgba(255, 90, 110, 0.6); color: #ff8a98; }
+@media (max-width: 768px) {
+    body[data-page="chat"] #bottom-nav { display: none !important; }
+    body.has-bnav[data-page="chat"] .container { padding-bottom: 20px !important; }
+    .home-circles button i { width: 54px; height: 54px; font-size: 1.3rem; }
+    .home-circles button { font-size: 0.7rem; }
+}
+#au-q { border-radius: 999px; padding: 0.6rem 1rem; background: var(--input-bg); color: var(--text-main); border: 1px solid var(--card-border); font: inherit; }
+body[data-page="chat"] #pal-fab, body[data-page="chat"] #pomo, body[data-page="chat"] #back-to-top { display: none !important; }

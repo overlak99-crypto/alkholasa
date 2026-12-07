@@ -10,7 +10,7 @@
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#2a1352">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="stylesheet" href="style.css?v=20261205b">  
+    <link rel="stylesheet" href="style.css?v=20261207a">  
 </head>  
 <body oncontextmenu="return false;">
 
@@ -120,6 +120,7 @@
                 <button onclick="showPage('antisab')"><i class="fa-solid fa-user-clock"></i><span>الانتساب</span></button>
                 <button onclick="showPage('quizzes')"><i class="fa-solid fa-circle-question"></i><span>بنك الأسئلة</span></button>
                 <button onclick="showPage('studyplan')"><i class="fa-solid fa-calendar-days"></i><span>جدول المذاكرة</span></button>
+                <button onclick="chatOpenPage()"><i class="fa-solid fa-comments"></i><span>المجتمع</span></button>
             </div>  
             <div id="announce-box" class="announce-box" style="display:none;"><i class="fa-solid fa-bullhorn"></i><div id="announce-text"></div></div>
             <div id="streak-chip" class="chip streak" style="display:none;"></div>
@@ -157,6 +158,8 @@
                         <button class="btn-track-secondary" onclick="openReportsAdmin()"><i class="fa-solid fa-flag"></i> بلاغات الأسئلة</button>
                         <button class="btn-track-secondary" onclick="openAdminStats()"><i class="fa-solid fa-chart-column"></i> الإحصائيات</button>
                         <button class="btn-track-secondary" onclick="showPage('summarymaker')"><i class="fa-solid fa-file-pdf"></i> صانع الملخصات</button>
+                        <button class="btn-track-secondary" id="btn-toggle-chat" onclick="toggleChat()"><i class="fa-solid fa-comment-slash"></i> الدردشة: مقفولة (اضغط للفتح)</button>
+                        <button class="btn-track-secondary" onclick="openAdminUsers()"><i class="fa-solid fa-users-gear"></i> إدارة الطلاب</button>
                         <button class="btn-track-secondary" onclick="openMessagesAdmin()"><i class="fa-solid fa-inbox"></i> رسائل الطلاب</button>
                         <button class="btn-track-secondary" onclick="seedExams()"><i class="fa-solid fa-calendar-check"></i> ضبط مواعيد امتحانات يناير</button>
                         <button class="btn-track-secondary" id="btn-toggle-dl" onclick="toggleDownloads()"><i class="fa-solid fa-lock"></i> التنزيل: مقفول (اضغط للفتح)</button>
@@ -335,6 +338,20 @@
     </div>  
 
     <!-- Summary Maker (admin) -->
+    <div id="chat" class="page" style="display: none;">
+        <div class="chat-head">
+            <button class="btn-track-secondary" style="padding:0.4rem 0.9rem; font-size:0.85rem;" onclick="showPage('home')"><i class="fa-solid fa-arrow-right"></i> رجوع</button>
+            <h2 style="margin:0">💬 المجتمع</h2>
+        </div>
+        <p class="gen-note" style="text-align:center">اتكلم مع زمايلك بأدب. ممنوع الشتايم والروابط وأرقام التليفونات.</p>
+        <div id="chat-state" class="chat-state" style="display:none"></div>
+        <div id="chat-list" class="chat-list"></div>
+        <div class="chat-input">
+            <input id="chat-in" type="text" maxlength="250" placeholder="اكتب رسالتك..." autocomplete="off" onkeydown="if(event.key==='Enter'){chatSend();}">
+            <button id="chat-send" onclick="chatSend()"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+    </div>
+
     <div id="studyplan" class="page" style="display: none;">
         <div style="display:flex; align-items:center; gap:1rem; margin-bottom:1rem;">
             <button class="btn-track-secondary" style="padding:0.4rem 0.9rem; font-size:0.85rem;" onclick="showPage('home')"><i class="fa-solid fa-arrow-right"></i> رجوع</button>
@@ -651,7 +668,7 @@
     <button data-p="studyplan" onclick="showPage('studyplan')"><i class="fa-solid fa-calendar-days"></i><span>الجدول</span></button>
 </nav>
 
-<script type="module" src="script.js?v=20261205b"></script>
+<script type="module" src="script.js?v=20261207a"></script>
 
 </body>  
 </html>

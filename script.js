@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getFirestore, collection, getDocs, getDoc, deleteDoc, doc, setDoc, query, where, getCountFromServer, onSnapshot, increment } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { getFirestore, collection, getDocs, getDoc, deleteDoc, doc, setDoc, query, where, orderBy, limit, getCountFromServer, onSnapshot, increment } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, updateProfile, sendEmailVerification, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
 const firebaseConfig = {
@@ -263,6 +263,7 @@ function showPage(pageId) {
     document.querySelectorAll('#bottom-nav button').forEach(function(b) { b.classList.toggle('on', b.dataset.p === bnP); });
     if (pageId === 'summarymaker') smOpen();
     if (pageId === 'studyplan') spOpen();
+    if (pageId === 'chat') chatEnter(); else chatStop();
     if (pageId === 'home') refreshHomeExtras();
     if (pageId === 'antizam') {
         renderSubjects('انتظام');
@@ -2253,7 +2254,7 @@ try {
 
 // ---------- الحساب والملف الشخصي ----------
 function defaultProfile() {
-    return { name: currentUser ? currentUser.name : '', createdAt: Date.now(), palette: lsGet('kh_palette', 'royal'), streak: 0, best: 0, lastDay: '', badges: [], stats: { quizzes: 0, sum: 0, excellent: 0, bestQ: null, worstQ: null } };
+    return { name: currentUser ? currentUser.name : '', email: currentUser ? (currentUser.email || '') : '', createdAt: Date.now(), palette: lsGet('kh_palette', 'royal'), streak: 0, best: 0, lastDay: '', badges: [], stats: { quizzes: 0, sum: 0, excellent: 0, bestQ: null, worstQ: null } };
 }
 
 function saveProfile(patch) {
@@ -2267,6 +2268,8 @@ async function initProfile() {
     applyPalette(lsGet('kh_palette', 'royal'));
     if (!currentUser) return;
     if (currentUser.isAdmin) { profile = defaultProfile(); renderHome(); loadAdminCount(); return; }
+    await checkBan();
+    if (!currentUser) return;
     try {
         const ref = doc(db, 'users', currentUser.uid);
         const s = await getDoc(ref);
@@ -2282,6 +2285,7 @@ async function initProfile() {
         profile = profile || defaultProfile();
     }
     if (profile.palette) applyPalette(profile.palette);
+    if (!profile.email && currentUser && currentUser.email) saveProfile({ email: currentUser.email });
     const today = dayId(Date.now());
     if (profile.lastDay !== today) {
         const streak = profile.lastDay === dayId(Date.now() - DAY) ? (profile.streak || 0) + 1 : 1;
@@ -4206,3 +4210,250 @@ window.openContact = openContact;
 window.sendMessage = sendMessage;
 window.openMessagesAdmin = openMessagesAdmin;
 window.openLectureById = openLectureById;
+
+// ==========================================================
+//  التحديث 4: المجتمع (دردشة جماعية) + إدارة الطلاب والحظر
+// ==========================================================
+let chatOpen = false, chatUnsub = null, chatBanned = false, chatHideTimer = null, chatLastSend = 0, chatLastDocs = [];
+
+// ---------- فلتر الكلام ----------
+const CHAT_BAD = ['كس', 'كسم', 'كسمك', 'كسامك', 'كسختك', 'زب', 'زبي', 'طيز', 'نيك', 'انيك', 'نيكه', 'خول', 'عرص', 'معرص', 'شرموط', 'شرموطه', 'منيوك', 'متناك', 'قحبه', 'قحبة', 'عاهره', 'ابن الكلب', 'ولاد الكلب', 'يا كلب', 'يلعن', 'لعنه', 'fuck', 'shit', 'bitch', 'sex', 'porn', 'dick', 'ass', 'pussy', 'nude'];
+function chatNorm(t) {
+    return normAr(String(t)).replace(/[ً-ٟـ]/g, '').replace(/[^؀-ۿa-z0-9\s]/g, ' ').replace(/(.)\1{2,}/g, '$1').replace(/\s+/g, ' ').trim();
+}
+function chatBad(text) {
+    const raw = String(text);
+    if (/(https?:\/\/|www\.|\.com|\.net|\.org|\.me\b|t\.me|wa\.me|bit\.ly|@\w{3,})/i.test(raw)) return 'link';
+    if (/(\d[\s\-.]*){9,}/.test(raw.replace(/[٠-٩]/g, function(d) { return String(d.charCodeAt(0) - 1632); }))) return 'phone';
+    const n = chatNorm(raw);
+    // دمج الحروف المنفصلة (ك س م / ك.س.م) في كلمة واحدة
+    const toks = [];
+    n.split(' ').forEach(function(w) {
+        if (w.length === 1 && toks.length && toks[toks.length - 1].single) { toks[toks.length - 1].t += w; }
+        else toks.push({ t: w, single: w.length === 1 });
+    });
+    const toks2 = toks.map(function(x) { return x.t; }).concat(n.split(' '));
+    const squashed = n.replace(/\s/g, '');
+    for (let i = 0; i < CHAT_BAD.length; i++) {
+        const w = chatNorm(CHAT_BAD[i]);
+        if (!w) continue;
+        if (w.indexOf(' ') !== -1) { if (n.indexOf(w) !== -1) return 'word'; continue; }
+        if (toks2.indexOf(w) !== -1) return 'word';
+        if (w.length >= 5 && squashed.indexOf(w) !== -1) return 'word';
+    }
+    return '';
+}
+
+// ---------- حالة الدردشة (مفتوحة/مقفولة) ----------
+function updateChatBtn() {
+    const b = $('btn-toggle-chat');
+    if (b) b.innerHTML = chatOpen ? '<i class="fa-solid fa-comments"></i> الدردشة: مفتوحة (اضغط للقفل)' : '<i class="fa-solid fa-comment-slash"></i> الدردشة: مقفولة (اضغط للفتح)';
+    if (b) b.classList.toggle('gold', chatOpen);
+}
+async function toggleChat() {
+    const next = !chatOpen;
+    if (!confirm(next ? 'فتح الدردشة للطلاب؟' : 'قفل الدردشة؟ الطلاب مش هيقدروا يكتبوا.')) return;
+    try { await setDoc(doc(db, 'meta', 'chat'), { open: next, at: Date.now() }); } catch (e) { showErr(e, 'تغيير حالة الدردشة'); }
+}
+try {
+    onSnapshot(doc(db, 'meta', 'chat'), function(s) {
+        chatOpen = !!(s.exists() && s.data().open);
+        updateChatBtn();
+        if (currentPageIsChat()) chatRefreshState();
+    }, function(e) { console.error('Chat doc error:', e); });
+} catch (e) { console.error(e); }
+function currentPageIsChat() { const c = $('chat'); return !!c && c.style.display !== 'none'; }
+
+// ---------- الحظر ----------
+async function checkBan() {
+    chatBanned = false;
+    if (!currentUser || currentUser.isAdmin) return;
+    try {
+        const s = await getDoc(doc(db, 'bans', currentUser.uid));
+        if (s.exists()) {
+            const t = s.data().type;
+            if (t === 'site') {
+                alert('تم حظر حسابك من الموقع. تواصل مع الإدارة لو ده بالغلط.');
+                await logout();
+                return;
+            }
+            chatBanned = true;
+        }
+    } catch (e) { console.error('Ban check error:', e); }
+}
+
+// ---------- صفحة المجتمع ----------
+function chatRefreshState() {
+    const st = $('chat-state'), inp = $('chat-in'), btn = $('chat-send');
+    if (!st) return;
+    const canWrite = chatOpen || (currentUser && currentUser.isAdmin);
+    let msg = '';
+    if (chatBanned) msg = '🚫 تم منعك من الدردشة.';
+    else if (!canWrite) msg = '🔒 الدردشة مقفولة حالياً. هتتفتح قريب.';
+    st.textContent = msg;
+    st.style.display = msg ? 'block' : 'none';
+    const dis = chatBanned || !canWrite;
+    if (inp) inp.disabled = dis;
+    if (btn) btn.disabled = dis;
+}
+function chatOpenPage() {
+    if (!currentUser) { openAuthModal(); return; }
+    showPage('chat');
+}
+async function chatEnter() {
+    chatRefreshState();
+    await checkBan();
+    chatRefreshState();
+    if (chatBanned) { $('chat-list').innerHTML = ''; return; }
+    chatSubscribe();
+}
+function chatSubscribe() {
+    chatStop();
+    const list = $('chat-list');
+    if (list) list.innerHTML = '<p class="gen-note">جاري التحميل...</p>';
+    try {
+        const q = query(collection(db, 'chat'), orderBy('at', 'desc'), limit(40));
+        chatUnsub = onSnapshot(q, function(snap) {
+            const arr = [];
+            snap.forEach(function(d) { arr.push(Object.assign({ id: d.id }, d.data())); });
+            arr.sort(function(a, b) { return (a.at || 0) - (b.at || 0); });
+            chatLastDocs = arr;
+            chatRender();
+        }, function(e) {
+            console.error('Chat error:', e);
+            if (list) list.innerHTML = '<p class="gen-note">' + (e && e.code === 'permission-denied' ? 'مفيش صلاحية لعرض الدردشة دلوقتي (ممكن تكون اتقفلت أو اتمنعت).' : 'تعذر تحميل الدردشة.') + '</p>';
+        });
+    } catch (e) { console.error(e); }
+}
+function chatStop() {
+    if (chatUnsub) { try { chatUnsub(); } catch (e) {} chatUnsub = null; }
+    clearTimeout(chatHideTimer);
+}
+function chatRender() {
+    const list = $('chat-list');
+    if (!list) return;
+    const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+    const me = currentUser ? currentUser.uid : '';
+    const admin = !!(currentUser && currentUser.isAdmin);
+    if (!chatLastDocs.length) { list.innerHTML = '<p class="gen-note">مفيش رسائل لسه. ابدأ أنت الكلام 👋</p>'; return; }
+    list.innerHTML = chatLastDocs.map(function(m) {
+        const mine = m.uid === me;
+        const t = new Date(m.at || Date.now());
+        const hh = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
+        let tools = '';
+        if (admin) tools = '<span class="cm-tools"><button data-del="' + esc(m.id) + '" title="مسح">🗑</button><button data-ban="' + esc(m.uid) + '" data-n="' + esc(m.name || '') + '" title="منع من الدردشة">🚫</button></span>';
+        else if (mine) tools = '<span class="cm-tools"><button data-del="' + esc(m.id) + '" title="مسح">🗑</button></span>';
+        else tools = '<span class="cm-tools"><button data-rep="' + esc(m.id) + '" title="بلّغ">⚑</button></span>';
+        return '<div class="cm ' + (mine ? 'me' : 'other') + '"><div class="cm-name">' + esc(m.name || 'طالب') + '</div><div class="cm-text">' + esc(m.text) + '</div><div class="cm-meta"><span>' + hh + '</span>' + tools + '</div></div>';
+    }).join('');
+    list.querySelectorAll('[data-del]').forEach(function(b) { b.onclick = function() { chatDelete(b.dataset.del); }; });
+    list.querySelectorAll('[data-ban]').forEach(function(b) { b.onclick = function() { adminBan(b.dataset.ban, b.dataset.n, 'chat'); }; });
+    list.querySelectorAll('[data-rep]').forEach(function(b) { b.onclick = function() { chatReport(b.dataset.rep); }; });
+    if (nearBottom) list.scrollTop = list.scrollHeight;
+}
+async function chatSend() {
+    const inp = $('chat-in');
+    const text = inp.value.trim();
+    if (!currentUser) return;
+    if (!text) return;
+    if (chatBanned) { toast('انت ممنوع من الدردشة'); return; }
+    if (!chatOpen && !currentUser.isAdmin) { toast('الدردشة مقفولة حالياً'); return; }
+    if (!currentUser.isAdmin) {
+        if (Date.now() - chatLastSend < 5000) { toast('استنى 5 ثواني بين الرسائل'); return; }
+        const bad = chatBad(text);
+        if (bad) { toast(bad === 'word' ? 'رسالتك فيها كلام مش مسموح بيه' : 'ممنوع الروابط وأرقام التليفونات هنا'); return; }
+    }
+    chatLastSend = Date.now();
+    const btn = $('chat-send'); btn.disabled = true;
+    try {
+        const id = String(Date.now()) + '_' + currentUser.uid.slice(0, 6);
+        await setDoc(doc(db, 'chat', id), { uid: currentUser.uid, name: (currentUser.isAdmin ? 'الأدمن 👑' : currentUser.name).slice(0, 60), text: text.slice(0, 250), at: Date.now() });
+        inp.value = '';
+        const list = $('chat-list'); if (list) list.scrollTop = list.scrollHeight;
+    } catch (e) {
+        if (e && e.code === 'permission-denied') toast('مش مسموح ترسل دلوقتي');
+        else showErr(e, 'إرسال الرسالة');
+    }
+    btn.disabled = false; inp.focus();
+}
+async function chatDelete(id) {
+    if (!confirm('مسح الرسالة؟')) return;
+    try { await deleteDoc(doc(db, 'chat', id)); } catch (e) { showErr(e, 'مسح الرسالة'); }
+}
+async function chatReport(id) {
+    const m = chatLastDocs.find(function(x) { return x.id === id; });
+    if (!m || !currentUser) return;
+    if (!confirm('تبلّغ الإدارة عن الرسالة دي؟')) return;
+    try {
+        await setDoc(doc(db, 'messages', String(Date.now()) + '_' + currentUser.uid.slice(0, 6)), { uid: currentUser.uid, name: currentUser.name || '', email: currentUser.email || '', text: ('🚩 بلاغ عن رسالة في الدردشة\nمن: ' + (m.name || '') + ' (' + m.uid + ')\nالنص: ' + m.text).slice(0, 500), at: Date.now() });
+        toast('وصل بلاغك للإدارة 🙏');
+    } catch (e) { showErr(e, 'إرسال البلاغ'); }
+}
+document.addEventListener('visibilitychange', function() {
+    if (!currentPageIsChat()) return;
+    if (document.hidden) { clearTimeout(chatHideTimer); chatHideTimer = setTimeout(chatStop, 90000); }
+    else { clearTimeout(chatHideTimer); if (!chatUnsub && !chatBanned) chatSubscribe(); }
+});
+
+// ---------- إدارة الطلاب (الأدمن) ----------
+let auUsers = [], auBans = {};
+async function openAdminUsers() {
+    if (!isAdminNow()) return;
+    genModal('إدارة الطلاب', '<p class="gen-note">جاري تحميل الأسامي...</p>');
+    try {
+        const us = await getDocs(collection(db, 'users'));
+        auUsers = [];
+        us.forEach(function(d) { const x = d.data(); auUsers.push({ uid: d.id, name: x.name || '', email: x.email || '', at: x.createdAt || 0 }); });
+        const bs = await getDocs(collection(db, 'bans'));
+        auBans = {};
+        bs.forEach(function(d) { auBans[d.id] = d.data(); });
+        auUsers.sort(function(a, b) { return String(a.name).localeCompare(String(b.name), 'ar'); });
+        $('gen-body').innerHTML = '<input id="au-q" type="text" placeholder="ابحث بالاسم أو الإيميل..." style="width:100%;margin-bottom:.6rem"><div class="gen-note" id="au-cnt"></div><div id="au-list"></div>';
+        $('au-q').addEventListener('input', auRender);
+        auRender();
+    } catch (e) { $('gen-body').innerHTML = ''; showErr(e, 'تحميل الطلاب'); }
+}
+function auRender() {
+    const q = chatNorm($('au-q').value);
+    const rows = auUsers.filter(function(u) { return !q || chatNorm(u.name).indexOf(q) !== -1 || String(u.email).toLowerCase().indexOf(q) !== -1; });
+    $('au-cnt').textContent = 'المسجلين: ' + auUsers.length + ' | المحظورين: ' + Object.keys(auBans).length + (q ? ' | النتائج: ' + rows.length : '');
+    $('au-list').innerHTML = rows.slice(0, 80).map(function(u) {
+        const b = auBans[u.uid];
+        const tag = b ? '<span class="au-tag">' + (b.type === 'site' ? '⛔ محظور من الموقع' : '🚫 ممنوع من الدردشة') + '</span>' : '';
+        const btns = b ? '<button class="au-b" data-a="un" data-u="' + esc(u.uid) + '">فك الحظر</button>' : '<button class="au-b" data-a="chat" data-u="' + esc(u.uid) + '">منع من الدردشة</button><button class="au-b red" data-a="site" data-u="' + esc(u.uid) + '">حظر من الموقع</button>';
+        return '<div class="au-row"><div class="au-n"><b>' + esc(u.name || 'بدون اسم') + '</b>' + tag + (u.email ? '<small dir="ltr">' + esc(u.email) + '</small>' : '') + '</div><div class="au-btns">' + btns + '</div></div>';
+    }).join('') + (rows.length > 80 ? '<p class="gen-note">اكتب في البحث عشان تضيّق النتائج (ظاهر أول 80).</p>' : '');
+    $('au-list').querySelectorAll('[data-a]').forEach(function(b) {
+        b.onclick = function() {
+            const u = auUsers.find(function(x) { return x.uid === b.dataset.u; });
+            if (b.dataset.a === 'un') adminUnban(u.uid, u.name);
+            else adminBan(u.uid, u.name, b.dataset.a);
+        };
+    });
+}
+async function adminBan(uid, name, type) {
+    if (!isAdminNow()) return;
+    const label = type === 'site' ? 'تحظره من الموقع كله' : 'تمنعه من الدردشة';
+    if (!confirm('متأكد إنك عايز ' + label + ': ' + (name || uid) + '؟')) return;
+    try {
+        await setDoc(doc(db, 'bans', uid), { type: type, name: name || '', at: Date.now() });
+        auBans[uid] = { type: type };
+        toast('تم ✅');
+        if ($('au-list')) auRender();
+    } catch (e) { showErr(e, 'الحظر'); }
+}
+async function adminUnban(uid, name) {
+    if (!isAdminNow()) return;
+    try {
+        await deleteDoc(doc(db, 'bans', uid));
+        delete auBans[uid];
+        toast('اتفك الحظر ✅');
+        if ($('au-list')) auRender();
+    } catch (e) { showErr(e, 'فك الحظر'); }
+}
+
+window.chatSend = chatSend;
+window.chatOpenPage = chatOpenPage;
+window.toggleChat = toggleChat;
+window.openAdminUsers = openAdminUsers;
+window.chatBad = chatBad;
