@@ -1175,7 +1175,7 @@ function renderLectures() {
         if (isAdmin) {
             tools = '<button class="delete-btn" onclick="deleteLecture(event, \'' + lec.id + '\')"><i class="fa-solid fa-trash"></i></button>' +
                 '<div class="card-tools">' +
-                '<button class="card-tool" title="تعديل" style="width:auto;padding:0 .6rem;font-size:.8rem;gap:.3rem;display:inline-flex;align-items:center;" onclick="openEditLecture(event, \'' + lec.id + '\')"><i class="fa-solid fa-pen"></i> تعديل</button>' +
+                '<button class="card-tool" title="تعديل" onclick="openEditLecture(event, \'' + lec.id + '\')"><i class="fa-solid fa-pen"></i></button>' +
                 '<button class="card-tool' + (lec.important ? ' on' : '') + '" title="مهم للامتحان" onclick="toggleImportant(event, \'lec\', \'' + lec.id + '\')"><i class="fa-solid fa-star"></i></button>' +
                 (searching ? '' :
                     '<button class="card-tool" title="قدّم" onclick="moveLecture(event, \'' + lec.id + '\', -1)"' + (idx === 0 ? ' disabled style="opacity:.3"' : '') + '><i class="fa-solid fa-arrow-up"></i></button>' +
@@ -2538,7 +2538,6 @@ function copySiteLink() {
     else prompt('انسخ الرابط:', u);
 }
 function installApp() { return installNow(); }
-(function(){ var lb = document.getElementById('lang-btn'); if (lb && window.KH_LANG === 'en') lb.innerText = 'ع'; })();
 window.addEventListener('beforeinstallprompt', function(e) { e.preventDefault(); deferredInstall = e; renderInstallCard(); });
 window.addEventListener('appinstalled', function() { deferredInstall = null; renderInstallCard(); toast('اتثبت التطبيق ✅'); });
 window.installNow = installNow;
@@ -4104,7 +4103,7 @@ function spToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
 function spParse(s) { const a = String(s).split('-'); return new Date(+a[0], +a[1] - 1, +a[2]); }
 function spIso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function spDiff(a, b) { return Math.round((a.getTime() - b.getTime()) / DAY); }
-function spLabel(d) { try { return d.toLocaleDateString(window.KH_LANG === 'en' ? 'en-US' : 'ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { return spIso(d); } }
+function spLabel(d) { try { return d.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { return spIso(d); } }
 function spTokens(t) {
     return normAr(t).replace(/[()\d.\-_/،,]/g, ' ').split(/\s+/).filter(function(w) { return w.length >= 3 && SP_STOP.indexOf(w) === -1; });
 }
