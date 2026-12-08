@@ -790,7 +790,8 @@ function renderSubjects(track) {
         card.className = 'subject-card';
         let deleteBtn = '';
         if (currentUser && currentUser.isAdmin) {
-            deleteBtn = '<button class="delete-btn" onclick="deleteSubject(event, \'' + sub.id + '\')"><i class="fa-solid fa-trash"></i></button>';
+            deleteBtn = '<button class="delete-btn" onclick="deleteSubject(event, \'' + sub.id + '\')"><i class="fa-solid fa-trash"></i></button>' +
+                '<button class="delete-btn edit-sub-btn" title="تعديل الاسم" onclick="renameSubject(event, \'' + sub.id + '\')"><i class="fa-solid fa-pen"></i></button>';
         }
         card.innerHTML = deleteBtn +
             '<div class="subject-icon-box">' + subjIcon(sub.name) + '</div>' +
@@ -830,6 +831,27 @@ async function saveSubject() {
         alert('حدث خطأ أثناء حفظ المادة: ' + e.message);
     }
 }
+
+function renameSubject(e, id) {
+    e.stopPropagation();
+    const sub = subjects.find(function(x) { return String(x.id) === String(id); });
+    if (!sub) return;
+    genModal('✏️ تعديل اسم المادة', '<input type="text" id="rename-sub-in" class="form-control" style="width:100%;padding:0.7rem;" value="' + esc(sub.name) + '">' +
+        '<button class="btn-submit" style="width:100%;margin-top:0.8rem;" onclick="saveSubjectName(\'' + sub.id + '\')">حفظ</button>');
+}
+async function saveSubjectName(id) {
+    const v = (document.getElementById('rename-sub-in').value || '').trim();
+    if (!v) { toast('اكتب الاسم'); return; }
+    try {
+        await setDoc(doc(db, 'subjects', String(id)), { name: v }, { merge: true });
+        cacheClear(); rebuildIndexSoon();
+        closeModal('gen-modal');
+        await loadDataFromCloud();
+        renderSubjects(currentTrack);
+        toast('اتغير الاسم ✅');
+    } catch (err) { console.error(err); toast('حصلت مشكلة'); }
+}
+window.renameSubject = renameSubject; window.saveSubjectName = saveSubjectName;
 
 async function deleteSubject(e, id) {
     e.stopPropagation();
@@ -880,6 +902,7 @@ function openAddLectureModal() {
     document.getElementById('new-lecture-title').value = '';
     document.getElementById('lecture-images').value = '';
     document.getElementById('lecture-files').value = '';
+    document.getElementById('lecture-videos').value = '';
     document.getElementById('lecture-existing').innerHTML = '';
     document.getElementById('lecture-links').innerHTML = '';
     addLinkRow();
@@ -896,6 +919,7 @@ function openEditLecture(e, id) {
     document.getElementById('new-lecture-title').value = lec.title || '';
     document.getElementById('lecture-images').value = '';
     document.getElementById('lecture-files').value = '';
+    document.getElementById('lecture-videos').value = '';
 
     let ex = '';
     [['images', 'الصور الحالية'], ['files', 'الملفات الحالية'], ['videos', 'فيديوهات مرفوعة']].forEach(function(k) {
@@ -993,6 +1017,36 @@ async function uploadToCloudinary(file) {
     return data.secure_url;
 }
 
+function uploadWithProgress(file, onP) {
+    return new Promise(function(resolve, reject) {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('upload_preset', UPLOAD_PRESET);
+        const x = new XMLHttpRequest();
+        x.open('POST', 'https://api.cloudinary.com/v1_1/' + CLOUD_NAME + '/auto/upload');
+        x.upload.onprogress = function(ev) { if (ev.lengthComputable && onP) onP(Math.round(ev.loaded / ev.total * 100)); };
+        x.onload = function() {
+            let d = {}; try { d = JSON.parse(x.responseText); } catch (e) {}
+            if (x.status >= 200 && x.status < 300 && d.secure_url) resolve(d.secure_url);
+            else reject(new Error((d.error && d.error.message) || 'فشل رفع الفيديو'));
+        };
+        x.onerror = function() { reject(new Error('مشكلة في النت أثناء رفع الفيديو')); };
+        x.send(fd);
+    });
+}
+
+async function uploadVideos(files) {
+    const result = [];
+    const btn = document.getElementById('saveLectureBtn');
+    for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        if (f.size > 100 * 1024 * 1024) throw new Error('الفيديو "' + f.name + '" أكبر من 100 ميجا. صغّره أو حطه على يوتيوب وانسخ اللينك.');
+        const url = await uploadWithProgress(f, function(p) { if (btn) btn.innerText = 'رفع فيديو ' + (i + 1) + '/' + files.length + ': ' + p + '% — لا تغلق الصفحة'; });
+        result.push({ name: f.name.replace(/\.[^.]+$/, ''), data: url });
+    }
+    return result;
+}
+
 async function uploadFiles(files, folder, lectureId) {
     const result = [];
     for (let i = 0; i < files.length; i++) {
@@ -1026,6 +1080,7 @@ async function saveLectureData() {
         const newImages = await uploadFiles(document.getElementById('lecture-images').files, 'images', lectureId);
         const links = collectLinks();
         const newFiles = await uploadFiles(document.getElementById('lecture-files').files, 'files', lectureId);
+        const newVideos = await uploadVideos(document.getElementById('lecture-videos').files);
 
         if (editingLectureId) {
             const lec = lectures.find(function(l) { return String(l.id) === String(editingLectureId); }) || {};
@@ -1038,7 +1093,7 @@ async function saveLectureData() {
                 title: title,
                 images: keep('images').concat(newImages),
                 files: keep('files').concat(newFiles),
-                videos: keep('videos'),
+                videos: keep('videos').concat(newVideos),
                 links: links
             }, { merge: true });
             cacheClear();
@@ -1059,6 +1114,7 @@ async function saveLectureData() {
             images: images,
             links: links,
             files: files,
+            videos: newVideos,
             order: Date.now(),
             createdAt: Date.now()
         });
@@ -1119,7 +1175,7 @@ function renderLectures() {
         if (isAdmin) {
             tools = '<button class="delete-btn" onclick="deleteLecture(event, \'' + lec.id + '\')"><i class="fa-solid fa-trash"></i></button>' +
                 '<div class="card-tools">' +
-                '<button class="card-tool" title="تعديل" onclick="openEditLecture(event, \'' + lec.id + '\')"><i class="fa-solid fa-pen"></i></button>' +
+                '<button class="card-tool" title="تعديل" style="width:auto;padding:0 .6rem;font-size:.8rem;gap:.3rem;display:inline-flex;align-items:center;" onclick="openEditLecture(event, \'' + lec.id + '\')"><i class="fa-solid fa-pen"></i> تعديل</button>' +
                 '<button class="card-tool' + (lec.important ? ' on' : '') + '" title="مهم للامتحان" onclick="toggleImportant(event, \'lec\', \'' + lec.id + '\')"><i class="fa-solid fa-star"></i></button>' +
                 (searching ? '' :
                     '<button class="card-tool" title="قدّم" onclick="moveLecture(event, \'' + lec.id + '\', -1)"' + (idx === 0 ? ' disabled style="opacity:.3"' : '') + '><i class="fa-solid fa-arrow-up"></i></button>' +
@@ -2397,7 +2453,7 @@ function accountExtras() {
     return '<div class="acc-card"><h3>🎨 المظهر</h3><div class="acc-btns"><button class="btn-track-secondary" onclick="togglePalPanel()">اختيار الألوان</button>' +
         '<button class="btn-track-secondary" onclick="toggleEye()">👁 وضع راحة للعين</button>' +
         '<button class="btn-track-secondary" onclick="openChangePassword()">🔑 تغيير كلمة المرور</button>' +
-        (deferredInstall ? '<button class="btn-track-secondary" onclick="installApp()">📲 تثبيت الموقع كتطبيق</button>' : '') +
+        (!isStandalone() ? '<button class="btn-track-secondary" onclick="installNow()">📲 تثبيت الموقع كتطبيق</button>' : '') +
         '<button class="btn-track-secondary" onclick="logout()">تسجيل الخروج</button></div></div>';
 }
 
@@ -2413,12 +2469,81 @@ async function changeName() {
     } catch (e) { showErr(e, 'تغيير الاسم'); }
 }
 
-function installApp() {
-    if (!deferredInstall) return;
-    deferredInstall.prompt();
-    deferredInstall = null;
+// ---------- تثبيت الموقع كتطبيق (أندرويد + آيفون) ----------
+function isStandalone() {
+    try { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; } catch (e) { return false; }
 }
-window.addEventListener('beforeinstallprompt', function(e) { e.preventDefault(); deferredInstall = e; });
+function instPlatform() {
+    const ua = navigator.userAgent || '';
+    if (/iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+    if (/android/i.test(ua)) return 'android';
+    return 'desktop';
+}
+function renderInstallCard() {
+    const c = $('install-card'), q = $('btn-install-quick');
+    const mobile = instPlatform() !== 'desktop';
+    const can = !!currentUser && !currentUser.isStoryEditor && !isStandalone() && (mobile || !!deferredInstall);
+    if (q) q.style.display = can ? 'inline-flex' : 'none';
+    if (!c) return;
+    const off = lsGet('kh_inst_off', 0);
+    if (!can || (Date.now() - off) < 3 * DAY) { c.style.display = 'none'; return; }
+    c.innerHTML = '<img src="icon-192.png" alt="" width="52" height="52"><div class="ic-txt"><b>ثبّت الخلاصة كتطبيق على موبايلك</b><span>يفتح أسرع وبشكل كامل زي أي تطبيق</span></div>' +
+        '<div class="ic-btns"><button class="btn-submit ic-go" onclick="installNow()">تثبيت</button><button class="ic-no" onclick="dismissInstall()">مش دلوقتي</button></div>';
+    c.style.display = 'flex';
+}
+function dismissInstall() {
+    try { localStorage.setItem('kh_inst_off', JSON.stringify(Date.now())); } catch (e) {}
+    const c = $('install-card'); if (c) c.style.display = 'none';
+}
+async function installNow() {
+    if (deferredInstall) {
+        const ev = deferredInstall;
+        deferredInstall = null;
+        try {
+            ev.prompt();
+            const r = await ev.userChoice;
+            if (r && r.outcome === 'accepted') toast('جاري تثبيت التطبيق ✅');
+        } catch (e) { showInstallHelp(); }
+        renderInstallCard();
+        return;
+    }
+    showInstallHelp();
+}
+function showInstallHelp() {
+    const pf = instPlatform();
+    let h = '';
+    if (pf === 'ios') {
+        h = '<p class="gen-note">على الآيفون التثبيت بيتم يدوي من المتصفح، وبياخد 10 ثواني:</p><ol class="inst-steps">' +
+            '<li>افتح الموقع من متصفح <b>Safari</b> (لو أنت في متصفح تاني، انسخ الرابط وافتحه في Safari).</li>' +
+            '<li>اضغط زرار <b>المشاركة</b> <span class="inst-ic">⬆️</span> (المربع اللي فيه سهم لفوق) في الشريط اللي تحت.</li>' +
+            '<li>اسحب القايمة لتحت واختار <b>إضافة إلى الشاشة الرئيسية</b> (Add to Home Screen).</li>' +
+            '<li>اضغط <b>إضافة</b> فوق على اليمين. هتلاقي أيقونة الخلاصة على شاشة موبايلك.</li></ol>' +
+            '<p class="gen-note">لو بتستخدم Chrome على الآيفون: اضغط زرار المشاركة جنب شريط العنوان واختار "إضافة إلى الشاشة الرئيسية".</p>';
+    } else if (pf === 'android') {
+        h = '<p class="gen-note">التثبيت على الأندرويد بياخد 10 ثواني:</p><ol class="inst-steps">' +
+            '<li>اضغط على <b>⋮</b> (النقط التلاتة) في المتصفح.</li>' +
+            '<li>اختار <b>تثبيت التطبيق</b> أو <b>إضافة إلى الشاشة الرئيسية</b> (Install app / Add to Home screen).</li>' +
+            '<li>اضغط <b>تثبيت</b> أو <b>إضافة</b>. هتلاقي أيقونة الخلاصة بين تطبيقاتك.</li></ol>' +
+            '<p class="gen-note">لو الخيار مش ظاهر، افتح الموقع من <b>Chrome</b> وجرّب تاني.</p>';
+    } else {
+        h = '<p class="gen-note">من متصفح Chrome أو Edge على الكمبيوتر: دوس على أيقونة التثبيت في شريط العنوان (جنب النجمة)، أو القايمة ⋮ ثم "تثبيت الخلاصة".</p>';
+    }
+    h += '<button class="btn-track-secondary" style="width:100%; margin-top:0.6rem;" onclick="copySiteLink()">📋 نسخ رابط الموقع</button>';
+    genModal('📲 تثبيت الموقع كتطبيق', h);
+}
+function copySiteLink() {
+    const u = location.href.split('#')[0].split('?')[0];
+    const done = function() { toast('اتنسخ الرابط ✅'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(done, function() { prompt('انسخ الرابط:', u); });
+    else prompt('انسخ الرابط:', u);
+}
+function installApp() { return installNow(); }
+(function(){ var lb = document.getElementById('lang-btn'); if (lb && window.KH_LANG === 'en') lb.innerText = 'ع'; })();
+window.addEventListener('beforeinstallprompt', function(e) { e.preventDefault(); deferredInstall = e; renderInstallCard(); });
+window.addEventListener('appinstalled', function() { deferredInstall = null; renderInstallCard(); toast('اتثبت التطبيق ✅'); });
+window.installNow = installNow;
+window.dismissInstall = dismissInstall;
+window.copySiteLink = copySiteLink;
 
 // ---------- تأكيد الإيميل ----------
 const EMAIL_VERIFY_REQUIRED = false; // الرسايل كانت مبتوصلش للطلاب فقفلنا الشرط
@@ -3958,6 +4083,7 @@ async function resumeLast() {
 }
 
 function refreshHomeExtras() {
+    renderInstallCard();
     renderResume();
     renderNewBox();
 }
@@ -3978,7 +4104,7 @@ function spToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
 function spParse(s) { const a = String(s).split('-'); return new Date(+a[0], +a[1] - 1, +a[2]); }
 function spIso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function spDiff(a, b) { return Math.round((a.getTime() - b.getTime()) / DAY); }
-function spLabel(d) { try { return d.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { return spIso(d); } }
+function spLabel(d) { try { return d.toLocaleDateString(window.KH_LANG === 'en' ? 'en-US' : 'ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { return spIso(d); } }
 function spTokens(t) {
     return normAr(t).replace(/[()\d.\-_/،,]/g, ' ').split(/\s+/).filter(function(w) { return w.length >= 3 && SP_STOP.indexOf(w) === -1; });
 }

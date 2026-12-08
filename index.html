@@ -10,7 +10,12 @@
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#2a1352">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="stylesheet" href="style.css?v=20261207a">  
+    <link rel="icon" type="image/png" href="icon-192.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="الخلاصة">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <link rel="stylesheet" href="style.css?v=20261208b">  
 </head>  
 <body oncontextmenu="return false;">
 
@@ -86,6 +91,7 @@
         </ul>  
 
         <div class="nav-right-controls">  
+            <button class="theme-toggle-btn no-tr" id="lang-btn" onclick="toggleLang()" title="Language / اللغة" style="font-weight:800;font-size:.8rem;">EN</button>
             <button class="theme-toggle-btn" onclick="openSearch()" title="بحث"><i class="fa-solid fa-magnifying-glass"></i></button>
             <button class="theme-toggle-btn" onclick="toggleTheme()" title="تبديل الوضع">  
                 <i class="fa-solid fa-moon" id="theme-icon"></i>  
@@ -128,7 +134,9 @@
             <div id="challenge-box" class="challenge-box" style="display:none;"></div>
             <div id="resume-box" class="resume-box" style="display:none;"></div>
             <div id="new-box" class="new-box" style="display:none;"></div>
+            <div id="install-card" class="install-card" style="display:none;"></div>
             <div class="home-quick">
+                <button class="btn-track-secondary" id="btn-install-quick" style="display:none;" onclick="installNow()"><i class="fa-solid fa-mobile-screen-button"></i> تثبيت التطبيق</button>
                 <button class="btn-track-secondary" onclick="openContact()"><i class="fa-solid fa-envelope"></i> راسل الإدارة</button>
             </div>
             <div class="quote-box">" النجاح ليس صدفة، بل هو نتيجة للتخطيط الذكي واختيار المصدر الصحيح للمذاكرة "</div>  
@@ -559,6 +567,10 @@
             <input type="file" id="lecture-files" multiple accept=".pdf,application/pdf">  
         </div>  
           
+        <div class="form-group">
+            <label>🎬 فيديو شرح ترفعه من الموبايل (لحد 100 ميجا للفيديو) — اختياري</label>
+            <input type="file" id="lecture-videos" multiple accept="video/*">
+        </div>
         <button class="btn-submit" id="saveLectureBtn" style="width:100%; margin-top:1rem;">حفظ ونشر المحاضرة</button>  
         <button class="btn-track-secondary" style="width:100%; margin-top:0.8rem;" onclick="closeModal('lecture-modal')">إلغاء</button>  
     </div>  
@@ -668,7 +680,8 @@
     <button data-p="studyplan" onclick="showPage('studyplan')"><i class="fa-solid fa-calendar-days"></i><span>الجدول</span></button>
 </nav>
 
-<script type="module" src="script.js?v=20261207a"></script>
+<script src="lang.js?v=20261208b"></script>
+<script type="module" src="script.js?v=20261208b"></script>
 
 </body>  
 </html>
